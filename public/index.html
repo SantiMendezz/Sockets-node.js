@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Chat Socket.IO</title>
+    <style>
+        body {
+            font-family: Arial;
+            margin: 20px;
+        }
+
+        #chat {
+            border: 1px solid #000;
+            height: 300px;
+            overflow-y: scroll;
+            padding: 5px;
+            margin-bottom: 10px;
+        }
+
+        #users {
+            margin-top: 10px;
+        }
+
+        /* ✅ Ocultamos el área del chat hasta que el usuario se una */
+        #chatArea {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Chat en tiempo real</h1>
+
+    <!-- Área de login -->
+    <div id="loginArea">
+        <input id="username" placeholder="Nombre de usuario">
+        <button id="joinBtn">Unirse</button>
+    </div>
+
+    <!-- Área del chat -->
+    <div id="chatArea">
+        <div id="chat"></div>
+        <input id="message" placeholder="Escribe tu mensaje">
+        <button id="sendBtn">Enviar</button>
+        <ul id="users"></ul>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+
+        const joinBtn = document.getElementById('joinBtn');
+        const sendBtn = document.getElementById('sendBtn');
+        const chatDiv = document.getElementById('chat');
+        const usersList = document.getElementById('users');
+        const loginArea = document.getElementById('loginArea');
+        const chatArea = document.getElementById('chatArea');
+
+        let joined = false;
+
+        //Evento de ingreso
+        joinBtn.addEventListener('click', () => {
+            const username = document.getElementById('username').value.trim();
+            if (!username) return alert('Ingrese un nombre de usuario');
+            if (joined) return alert('Ya estás conectado. Usa /quitar para salir primero.');
+            socket.emit('join', username);
+            joined = true;
+
+            // Mostrar el chat y ocultar el área de login
+            loginArea.style.display = 'none';
+            chatArea.style.display = 'block';
+        });
+
+        //Envio de mensaje con click en sendBtn o Enter en input message
+        sendBtn.addEventListener('click', sendMessage);
+        document.getElementById('message').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        function sendMessage() {
+            if (!joined) return alert('Primero únase al chat');
+            const msg = document.getElementById('message').value.trim();
+            if (!msg) return;
+
+            // Comando /quitar
+            if (msg === '/quitar') {
+                socket.emit('message', msg); // Avisamos al servidor que quiere salir
+                document.getElementById('message').value = '';
+                joined = false;
+                chatDiv.innerHTML += `<p><strong>Servidor:</strong> Te has desconectado</p>`;
+                return;
+            }
+
+            socket.emit('message', msg);
+            document.getElementById('message').value = '';
+        }
+
+        // Cuando el servidor confirma la salida
+        socket.on('quit', () => {
+            socket.emit('quit'); // Notificamos el cierre limpio
+        });
+
+        socket.on('message', (data) => {
+            chatDiv.innerHTML += `<p><strong>${data.user}:</strong> ${data.text}</p>`;
+            chatDiv.scrollTop = chatDiv.scrollHeight;
+        });
+
+        socket.on('updateUsers', (users) => {
+            usersList.innerHTML = '';
+            users.forEach(u => {
+                usersList.innerHTML += `<li>${u}</li>`;
+            });
+        });
+    </script>
+</body>
+
+</html>
